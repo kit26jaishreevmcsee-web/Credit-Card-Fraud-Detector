@@ -1,0 +1,6 @@
+.vscode/
+*.exe
+*.o
+fraud
+fd
+.DS_Store

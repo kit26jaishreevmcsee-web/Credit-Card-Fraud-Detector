@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FraudShield</title>
+<style>
+body{font-family:"Times New Roman",serif;font-size:11pt;background:#eef2f7;color:#14213d;margin:0;padding:16px}
+main{max-width:760px;margin:auto}h1{font-size:12pt;background:#14213d;color:#fff;padding:12px;margin:0 0 12px;border-radius:6px}
+.box{background:#fff;border-radius:6px;padding:12px;margin-bottom:12px}
+label{display:inline-block;margin:4px 12px 4px 0}input{font:inherit;width:100px;display:block;padding:4px}
+button{font:inherit;padding:6px 14px;margin:6px 6px 0 0;background:#14213d;color:#fff;border:0;border-radius:4px;cursor:pointer}
+.r{border-left:6px solid;padding:6px 10px;margin:8px 0;background:#fff;border-radius:4px}
+.ok{border-color:#1b7f3b}.otp{border-color:#c77700}.bad{border-color:#b00020}b{font-size:12pt}
+</style></head><body><main>
+<h1>FraudShield : Explainable Adaptive Credit Card Fraud Detector</h1>
+<div class="box">
+<label>Amount (Rs)<input id="amount" type="number" value="45000"></label>
+<label>Hour (0-23)<input id="hour" type="number" value="2"></label>
+<label>City<input id="city" value="Delhi"></label>
+<label>Minutes since last<input id="gap" type="number" value="30"></label>
+<label>Wrong PIN tries<input id="pin" type="number" value="0"></label><br>
+<button onclick="check()">Check transaction</button><button onclick="demo()">Run demo</button><button onclick="reset()">Reset</button>
+<p id="sum"></p></div>
+<div id="out" aria-live="polite"></div></main>
+<script>
+let p, n;
+function learn(t){p.count++;const d=t.amount-p.mean;p.mean+=d/p.count;p.m2+=d*(t.amount-p.mean);p.lastCity=t.city;}
+function newHolder(){p={count:0,mean:0,m2:0,lastCity:"Chennai",burst:0};n={ok:0,otp:0,bad:0};
+  [500,650,450,700,550,600].forEach(a=>learn({amount:a,city:"Chennai"}));}
+function score(t){let s=0;const why=[];const add=(k,r)=>{s+=k;why.push("+"+k+"  "+r);};
+  if(p.count>=3){let sd=Math.sqrt(p.m2/(p.count-1));if(sd<0.25*p.mean)sd=0.25*p.mean;const z=(t.amount-p.mean)/sd;
+    if(z>6)add(45,"Amount far above your usual spend");else if(z>3)add(25,"Amount above your usual spend");}
+  if(t.city!==p.lastCity){if(t.gap<120)add(40,"Impossible travel: new city too soon");else add(10,"New city");}
+  if(t.hour<5)add(15,"Late night transaction");
+  if(t.amount<50&&t.gap<5)p.burst++;else p.burst=0;
+  if(p.burst>=3)add(50,"Card testing: many tiny quick payments");
+  if(t.pin>=2)add(30,"Repeated wrong PIN or CVV");
+  return {s:Math.min(s,100),why};}
+function run(t){const {s,why}=score(t);let c,d;
+  if(s>=60){c="bad";d="BLOCKED (fraud suspected)";}else if(s>=30){c="otp";d="OTP VERIFICATION REQUIRED";}
+  else{c="ok";d="APPROVED";learn(t);}
+  n[c]++;const e=document.createElement("div");e.className="r "+c;
+  const lines=["Rs."+t.amount.toFixed(2)+" | "+String(t.hour).padStart(2,"0")+":00 | "+t.city+" | gap "+t.gap+" min | wrong PIN "+t.pin,
+    "Risk score : "+s+" / 100",...why];
+  lines.forEach(x=>{const q=document.createElement("div");q.textContent=x;e.appendChild(q);});
+  const h=document.createElement("b");h.textContent=d;e.appendChild(h);document.getElementById("out").prepend(e);summary();}
+function summary(){document.getElementById("sum").textContent="Approved: "+n.ok+"   OTP: "+n.otp+"   Blocked: "+n.bad+"   Usual spend: Rs."+p.mean.toFixed(2);}
+function reset(){newHolder();document.getElementById("out").textContent="";summary();}
+function check(){const v=id=>document.getElementById(id).value.trim();
+  const t={amount:+v("amount"),hour:+v("hour"),city:v("city"),gap:+v("gap"),pin:+v("pin")};
+  if(!(t.amount>0)||v("hour")===""||!Number.isInteger(t.hour)||t.hour<0||t.hour>23||!t.city||v("gap")===""||t.gap<0||t.pin<0){alert("Invalid input. Please try again.");return;}
+  run(t);}
+const DEMO=[[620,14,"Chennai",300,0],[2500,15,"Chennai",90,0],[45000,2,"Delhi",30,0],[10,11,"Chennai",200,0],
+ [12,11,"Chennai",1,0],[15,11,"Chennai",1,0],[11,11,"Chennai",1,0],[800,19,"Mumbai",600,2]];
+function demo(){reset();DEMO.forEach(a=>run({amount:a[0],hour:a[1],city:a[2],gap:a[3],pin:a[4]}));}
+reset();
+</script></body></html>
